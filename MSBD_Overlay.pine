@@ -1,0 +1,346 @@
+// @version=5
+// ╔══════════════════════════════════════════════════════════════════════════════╗
+// ║  MOMENTUM SQUEEZE & BREAKOUT DETECTOR  ·  OVERLAY  (Script 1 of 2)          ║
+// ║  Qullamaggie / Pradeep Bonde-style momentum base & breakout scanner          ║
+// ╠══════════════════════════════════════════════════════════════════════════════╣
+// ║  SETUP                                                                        ║
+// ║  1. Apply this script to a Daily chart (stocks / ETFs).                      ║
+// ║  2. Add "MSBD · Panel" (Script 2) as a SEPARATE indicator pane below.        ║
+// ║                                                                                ║
+// ║  FIRST SETTINGS TO TWEAK                                                       ║
+// ║  • ma_squeeze_pct (3.0%)    → tighten to 2% for stricter base quality         ║
+// ║  • breakout_lookback (20)   → use 10 for shorter/faster momentum setups       ║
+// ║  • rs_symbol ("SPY")        → switch to "QQQ" for Nasdaq-heavy names          ║
+// ║  • extension_adr_limit (2)  → raise to 3.0 to allow wider bases               ║
+// ╚══════════════════════════════════════════════════════════════════════════════╝
+
+indicator("MSBD · Overlay", shorttitle="MSBD▲", overlay=true, max_bars_back=500)
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// INPUTS
+// ══════════════════════════════════════════════════════════════════════════════════
+
+ma_squeeze_pct            = input.float(3.0,   "MA Squeeze Threshold (%)",
+     minval=0.5, maxval=10.0, step=0.5, group="Core Parameters",
+     tooltip="Max % spread between SMA10/20/50 (relative to SMA50) to qualify as squeezed")
+
+atr_compression_threshold = input.float(0.70,  "ATR Compression Threshold",
+     minval=0.10, maxval=1.0, step=0.05, group="Core Parameters",
+     tooltip="Current ATR% ÷ 20-bar avg ATR% must be below this ratio for ATR compression")
+
+volume_contraction_pct    = input.float(0.80,  "Volume Contraction Ratio",
+     minval=0.10, maxval=1.0, step=0.05, group="Core Parameters",
+     tooltip="Volume must be below this fraction of its 20-day SMA to count as contracted")
+
+breakout_volume_mult      = input.float(1.40,  "Breakout Volume Multiplier",
+     minval=1.00, maxval=5.0, step=0.05, group="Core Parameters",
+     tooltip="Volume must exceed this × 20-day SMA for a strong breakout signal")
+
+breakout_lookback         = input.int(20,      "Breakout Lookback (bars)",
+     minval=5, maxval=200, group="Core Parameters",
+     tooltip="Price must close above the highest high of this many prior bars")
+
+max_consolidation_days    = input.int(25,      "Max Consolidation Days",
+     minval=5, maxval=60, group="Core Parameters",
+     tooltip="Days since last 20-day high. Yellow warning above this; setup fully invalid above 40.")
+
+extension_adr_limit       = input.float(2.0,   "Extension ADR Limit",
+     minval=0.5, maxval=10.0, step=0.1, group="Core Parameters",
+     tooltip="Distance from SMA50 in ADR% multiples. Above this = extended → downgrades to yellow.")
+
+higher_low_lookback       = input.int(5,       "Higher-Low Lookback (bars)",
+     minval=2, maxval=20, group="Signal Filters")
+
+rs_symbol                 = input.symbol("SPY", "RS Reference Symbol",
+     group="Signal Filters")
+
+show_red_dots             = input.bool(false,  "Show Red (No-Setup) Dots",
+     group="Display",
+     tooltip="Red dots appear on every non-setup bar — disable to reduce chart noise")
+
+show_sma10                = input.bool(true,   "Show SMA 10",  group="Display")
+show_sma20                = input.bool(true,   "Show SMA 20",  group="Display")
+show_sma50                = input.bool(true,   "Show SMA 50",  group="Display")
+show_sma200               = input.bool(true,   "Show SMA 200", group="Display")
+show_rs_line              = input.bool(true,   "Show RS Line", group="Display")
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// 1. SMA TREND STRUCTURE
+// ══════════════════════════════════════════════════════════════════════════════════
+
+sma10  = ta.sma(close, 10)
+sma20  = ta.sma(close, 20)
+sma50  = ta.sma(close, 50)
+sma200 = ta.sma(close, 200)
+
+// Max spread between the SMA10/20/50 stack, expressed as % of SMA50
+ma_spread   = (math.max(sma10, sma20, sma50) - math.min(sma10, sma20, sma50)) / sma50 * 100.0
+ma_squeezed = ma_spread < ma_squeeze_pct
+
+above_200   = close > sma200
+above_50    = close > sma50
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// 2. ADR% & DISTANCE FROM SMA50  (Qullamaggie extension filter)
+// ══════════════════════════════════════════════════════════════════════════════════
+
+// 20-day average of (high - low) / close — the classic ADR% measure
+adr_pct      = ta.sma((high - low) / close * 100.0, 20)
+
+// Distance from close to SMA50, expressed in multiples of ADR%
+// Guard against adr_pct == 0 on illiquid instruments
+dist_from_50 = adr_pct > 0.0 ? (close - sma50) / sma50 * 100.0 / adr_pct : 0.0
+extended     = dist_from_50 > extension_adr_limit
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// 3. ATR COMPRESSION
+// ══════════════════════════════════════════════════════════════════════════════════
+
+atr14       = ta.atr(14)
+atr_pct_val = atr14 / close * 100.0
+atr_avg20   = ta.sma(atr_pct_val, 20)
+
+// Ratio of current ATR% to its 20-bar average — below threshold means compressed
+atr_ratio      = atr_avg20 > 0.0 ? atr_pct_val / atr_avg20 : 1.0
+atr_compressed = atr_ratio < atr_compression_threshold
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// 4. VOLUME CONTRACTION
+// ══════════════════════════════════════════════════════════════════════════════════
+
+vol_sma20      = ta.sma(volume, 20)
+vol_ratio      = vol_sma20 > 0 ? volume / vol_sma20 : 1.0
+vol_contracted = volume < (vol_sma20 * volume_contraction_pct)
+
+// Consecutive days where volume stays below its 20-day SMA (base-phase streak)
+var int vol_streak = 0
+vol_streak := volume < vol_sma20 ? vol_streak + 1 : 0
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// 5. HIGHER-LOW STREAK
+// ══════════════════════════════════════════════════════════════════════════════════
+
+// Count consecutive bars where each low is higher than the prior bar's low.
+// Capped at higher_low_lookback so the input parameter is meaningful.
+var int hl_streak = 0
+hl_streak    := math.min(low > low[1] ? hl_streak + 1 : 0, higher_low_lookback)
+hl_streak_ok  = hl_streak >= 2
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// 6. RELATIVE STRENGTH LINE  (single request.security() call)
+// ══════════════════════════════════════════════════════════════════════════════════
+
+spy_close = request.security(rs_symbol, timeframe.period, close,
+     lookahead=barmerge.lookahead_off)
+
+rs_ratio  = not na(spy_close) and spy_close > 0.0 ? close / spy_close : na
+
+// Normalize RS line to the stock's price scale: anchored at the stock's close on
+// the first valid bar so the line starts aligned with price and drifts above/below
+// as the stock outperforms or underperforms the reference symbol.
+var float rs_initial    = na
+var float price_initial = na
+if na(rs_initial) and not na(rs_ratio)
+    rs_initial    := rs_ratio
+    price_initial := close
+
+rs_normalized = not na(rs_initial) and rs_initial > 0.0
+     ? price_initial * (rs_ratio / rs_initial)
+     : na
+
+// RS higher-low: lowest RS value in the past 5 bars > lowest RS value 5 bars prior
+rs_low_recent = ta.lowest(rs_ratio, 5)
+rs_low_prior  = ta.lowest(rs_ratio[5], 5)
+rs_hl         = not na(rs_low_recent) and not na(rs_low_prior)
+     ? rs_low_recent > rs_low_prior
+     : false
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// 7. CONSOLIDATION TRACKER
+// ══════════════════════════════════════════════════════════════════════════════════
+
+// Count bars since the last time today's high set a new 20-day high.
+// Uses the prior 20-bar high (excluding today) to avoid look-ahead.
+var int days_since_high = 0
+prev_highest    = ta.highest(high[1], 20)
+is_new_20d_high = not na(prev_highest) and high >= prev_highest
+days_since_high := is_new_20d_high ? 0 : days_since_high + 1
+
+consolidation_ok     = days_since_high <= max_consolidation_days
+consolidation_warn   = days_since_high > max_consolidation_days and days_since_high <= 40
+setup_invalid_consol = days_since_high > 40
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// SETUP CLASSIFICATION
+// ══════════════════════════════════════════════════════════════════════════════════
+
+// Green: every base-quality condition met simultaneously
+green_setup = above_200       and
+              above_50        and
+              ma_squeezed     and
+              atr_compressed  and
+              vol_contracted  and
+              not extended    and
+              consolidation_ok and
+              rs_hl           and
+              not setup_invalid_consol
+
+// Yellow: trending above 50/200 with a base forming, but one qualifier is soft
+yellow_setup = above_200 and
+               above_50  and
+               not green_setup         and
+               not setup_invalid_consol and
+               ma_squeezed             and
+               atr_compressed          and
+               (extended or consolidation_warn or not rs_hl)
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// BREAKOUT TRIGGER
+// ══════════════════════════════════════════════════════════════════════════════════
+
+day_range = high - low
+
+// Highest high of the prior N bars, explicitly excluding today to avoid look-ahead
+highest_n = ta.highest(high[1], breakout_lookback)
+
+bo_price   = close > highest_n                        // Close breaks above N-bar high
+bo_range   = (day_range / close * 100.0) > 4.0        // Wide-range bar (> 4% of close)
+bo_close   = close > (high - 0.10 * day_range)        // Close in top 10% of day's range
+bo_atr_exp = atr_pct_val > atr_pct_val[1]             // ATR expanding vs prior bar
+bo_vol_str = vol_ratio > breakout_volume_mult          // Volume ≥ 1.4× SMA
+
+breakout_strong = bo_price and bo_range and bo_close and bo_atr_exp and bo_vol_str
+breakout_weak   = bo_price and bo_range and bo_close and bo_atr_exp and not bo_vol_str
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// SQUEEZE SCORE  (0–100)
+// Four components, 25 pts each. Formula is identical in the companion Panel script.
+// ══════════════════════════════════════════════════════════════════════════════════
+
+// MA tightness: 25 pts at perfect convergence, 0 at or above the squeeze threshold
+score_ma  = math.max(0.0, math.min(25.0,
+     (1.0 - ma_spread / math.max(ma_squeeze_pct, 0.0001)) * 25.0))
+
+// ATR compression: 25 pts when fully compressed (ratio→0), 0 at or above threshold
+score_atr = math.max(0.0, math.min(25.0,
+     (1.0 - atr_ratio / math.max(atr_compression_threshold, 0.0001)) * 25.0))
+
+// Volume contraction: 25 pts at zero volume, 0 at average volume (ratio = 1.0)
+score_vol = math.max(0.0, math.min(25.0,
+     (1.0 - math.min(vol_ratio, 1.0)) * 25.0))
+
+// Higher-low structure: scales linearly with streak, maxes at higher_low_lookback bars
+score_hl  = math.max(0.0, math.min(25.0,
+     float(hl_streak) / float(math.max(higher_low_lookback, 1)) * 25.0))
+
+squeeze_score = score_ma + score_atr + score_vol + score_hl
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// PLOTS — MOVING AVERAGES
+// ══════════════════════════════════════════════════════════════════════════════════
+
+plot(show_sma10  ? sma10  : na, "SMA 10",  color=color.new(color.teal,   0), linewidth=1)
+plot(show_sma20  ? sma20  : na, "SMA 20",  color=color.new(color.orange, 0), linewidth=1)
+plot(show_sma50  ? sma50  : na, "SMA 50",  color=color.new(color.blue,   0), linewidth=2)
+plot(show_sma200 ? sma200 : na, "SMA 200", color=color.new(color.red,    0), linewidth=2)
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// PLOTS — RELATIVE STRENGTH LINE
+// Anchored to the stock's price at bar 0; drifts up when outperforming rs_symbol,
+// down when underperforming. Read it like TradingView's built-in RS line.
+// ══════════════════════════════════════════════════════════════════════════════════
+
+plot(show_rs_line ? rs_normalized : na, "RS vs " + rs_symbol,
+     color=color.new(color.purple, 40), linewidth=1)
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// PLOTS — SETUP STATE DOTS  (plotted below each bar)
+// ══════════════════════════════════════════════════════════════════════════════════
+
+plotshape(green_setup  and not breakout_strong and not breakout_weak,
+          "● Green Setup",  shape.circle, location.belowbar,
+          color.new(color.green,  20), size=size.small)
+
+plotshape(yellow_setup and not breakout_strong and not breakout_weak,
+          "● Yellow Setup", shape.circle, location.belowbar,
+          color.new(color.yellow, 10), size=size.small)
+
+plotshape(show_red_dots and not green_setup and not yellow_setup
+          and not breakout_strong and not breakout_weak,
+          "● No Setup",     shape.circle, location.belowbar,
+          color.new(color.red,    60), size=size.tiny)
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// PLOTS — BREAKOUT MARKERS
+// ══════════════════════════════════════════════════════════════════════════════════
+
+// Strong breakout: all five conditions + volume ≥ 1.4× SMA
+plotshape(breakout_strong,
+          "▲ Strong Breakout", shape.triangleup, location.belowbar,
+          color.new(color.lime, 0), size=size.normal,
+          text="BO", textcolor=color.white)
+
+// Weak breakout: price/range/close/ATR conditions met, but volume insufficient
+plotshape(breakout_weak,
+          "▼ Weak Breakout", shape.triangledown, location.abovebar,
+          color.new(color.red, 0), size=size.small,
+          text="wk", textcolor=color.white)
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// BACKGROUND HIGHLIGHT
+// Faint green tint when squeeze score > 70 — stock is coiling into a tight base
+// ══════════════════════════════════════════════════════════════════════════════════
+
+bgcolor(squeeze_score > 70 ? color.new(color.green, 93) : na, title="Squeeze Zone")
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// DATA WINDOW  (visible on hover, not charted visually)
+// ══════════════════════════════════════════════════════════════════════════════════
+
+plot(squeeze_score,         "Squeeze Score",            color=na, display=display.data_window)
+plot(dist_from_50,          "ADR Dist from SMA50",      color=na, display=display.data_window)
+plot(vol_ratio,             "Volume Ratio",             color=na, display=display.data_window)
+plot(float(hl_streak),      "Higher-Low Streak",        color=na, display=display.data_window)
+plot(float(vol_streak),     "Volume Contraction Streak",color=na, display=display.data_window)
+plot(float(days_since_high),"Days Since 20D High",      color=na, display=display.data_window)
+plot(atr_ratio,             "ATR Ratio",                color=na, display=display.data_window)
+plot(ma_spread,             "MA Spread %",              color=na, display=display.data_window)
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// ALERTS
+// ══════════════════════════════════════════════════════════════════════════════════
+
+// Alert 1 — fires on the FIRST bar of a new green setup (transition from non-green)
+alertcondition(
+     green_setup and not green_setup[1],
+     "Breakout Setup Active",
+     "MSBD ▲ {{ticker}}: Green setup active — base coiling on {{interval}} chart")
+
+// Alert 2 — fires when every breakout condition is met simultaneously (strong volume)
+alertcondition(
+     breakout_strong,
+     "Breakout Fired",
+     "MSBD ▲ {{ticker}}: Strong breakout above {{high}} — close {{close}} on {{interval}}")
+
+// Alert 3 — setup was live (green or yellow) but price closes below SMA20
+alertcondition(
+     (green_setup[1] or yellow_setup[1]) and close < sma20,
+     "Setup Invalidated",
+     "MSBD ▲ {{ticker}}: Setup invalidated — closed below SMA20 at {{close}}")

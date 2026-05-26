@@ -1,0 +1,162 @@
+// @version=5
+// ╔══════════════════════════════════════════════════════════════════════════════╗
+// ║  MOMENTUM SQUEEZE & BREAKOUT DETECTOR  ·  PANEL  (Script 2 of 2)            ║
+// ║  Add this as a SEPARATE pane below the price chart, alongside Script 1.     ║
+// ║                                                                               ║
+// ║  IMPORTANT: Keep input values synchronized with Script 1 if you change them. ║
+// ║                                                                               ║
+// ║  PANEL LAYOUT (shared y-axis, read values on hover):                         ║
+// ║  • Squeeze Score line  — 0–100, colour-coded green / orange / red            ║
+// ║  • ADR Dist from SMA50 — in ADR% multiples; ±2 lines mark extension zone     ║
+// ║  • Volume Ratio histo  — current vol ÷ 20-day SMA; 1.4× line = breakout vol  ║
+// ╚══════════════════════════════════════════════════════════════════════════════╝
+
+indicator("MSBD · Panel", shorttitle="MSBD▼", overlay=false)
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// INPUTS  (mirror Script 1 — change both scripts if you adjust these defaults)
+// ══════════════════════════════════════════════════════════════════════════════════
+
+ma_squeeze_pct            = input.float(3.0,   "MA Squeeze Threshold (%)",
+     minval=0.5,  maxval=10.0, step=0.5,  group="Core Parameters")
+
+atr_compression_threshold = input.float(0.70,  "ATR Compression Threshold",
+     minval=0.10, maxval=1.0,  step=0.05, group="Core Parameters")
+
+volume_contraction_pct    = input.float(0.80,  "Volume Contraction Ratio",
+     minval=0.10, maxval=1.0,  step=0.05, group="Core Parameters")
+
+extension_adr_limit       = input.float(2.0,   "Extension ADR Limit",
+     minval=0.5,  maxval=10.0, step=0.1,  group="Core Parameters")
+
+higher_low_lookback       = input.int(5,       "Higher-Low Lookback (bars)",
+     minval=2, maxval=20, group="Core Parameters")
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// CORE CALCULATIONS
+// Pine Script requires each indicator script to compute its own series independently.
+// These formulas are identical to Script 1 — keep them in sync if you modify either.
+// ══════════════════════════════════════════════════════════════════════════════════
+
+sma10  = ta.sma(close, 10)
+sma20  = ta.sma(close, 20)
+sma50  = ta.sma(close, 50)
+
+// 1. MA spread
+ma_spread = (math.max(sma10, sma20, sma50) - math.min(sma10, sma20, sma50)) / sma50 * 100.0
+
+// 2. ADR% distance from SMA50
+adr_pct      = ta.sma((high - low) / close * 100.0, 20)
+dist_from_50 = adr_pct > 0.0 ? (close - sma50) / sma50 * 100.0 / adr_pct : 0.0
+
+// 3. ATR compression
+atr14       = ta.atr(14)
+atr_pct_val = atr14 / close * 100.0
+atr_avg20   = ta.sma(atr_pct_val, 20)
+atr_ratio   = atr_avg20 > 0.0 ? atr_pct_val / atr_avg20 : 1.0
+
+// 4. Volume ratio
+vol_sma20 = ta.sma(volume, 20)
+vol_ratio = vol_sma20 > 0 ? volume / vol_sma20 : 1.0
+
+// Consecutive days with volume below 20-day SMA
+var int vol_streak = 0
+vol_streak := volume < vol_sma20 ? vol_streak + 1 : 0
+
+// 5. Higher-low streak (capped at lookback)
+var int hl_streak = 0
+hl_streak := math.min(low > low[1] ? hl_streak + 1 : 0, higher_low_lookback)
+
+// 6. Days since last 20-day high
+var int days_since_high = 0
+prev_highest    = ta.highest(high[1], 20)
+is_new_20d_high = not na(prev_highest) and high >= prev_highest
+days_since_high := is_new_20d_high ? 0 : days_since_high + 1
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// SQUEEZE SCORE  (0–100)
+// Identical weights to Script 1. Four components, 25 pts each.
+// ══════════════════════════════════════════════════════════════════════════════════
+
+score_ma  = math.max(0.0, math.min(25.0,
+     (1.0 - ma_spread / math.max(ma_squeeze_pct, 0.0001)) * 25.0))
+
+score_atr = math.max(0.0, math.min(25.0,
+     (1.0 - atr_ratio / math.max(atr_compression_threshold, 0.0001)) * 25.0))
+
+score_vol = math.max(0.0, math.min(25.0,
+     (1.0 - math.min(vol_ratio, 1.0)) * 25.0))
+
+score_hl  = math.max(0.0, math.min(25.0,
+     float(hl_streak) / float(math.max(higher_low_lookback, 1)) * 25.0))
+
+squeeze_score = score_ma + score_atr + score_vol + score_hl
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// PLOT 1 — SQUEEZE SCORE LINE  (0–100)
+// Green ≥ 70  |  Orange 40–69  |  Red < 40
+// ══════════════════════════════════════════════════════════════════════════════════
+
+score_col = squeeze_score >= 70 ? color.new(color.green,  0) :
+            squeeze_score >= 40 ? color.new(color.orange, 0) :
+                                   color.new(color.red,   0)
+
+plot(squeeze_score, "Squeeze Score", color=score_col, linewidth=2)
+
+hline(70, "High Squeeze (70)",  color=color.new(color.green,  40), linestyle=hline.style_dashed,  linewidth=1)
+hline(40, "Mid Squeeze  (40)",  color=color.new(color.orange, 40), linestyle=hline.style_dotted,  linewidth=1)
+hline(0,  "Zero",               color=color.new(color.gray,   70), linestyle=hline.style_solid,   linewidth=1)
+
+bgcolor(squeeze_score >= 70 ? color.new(color.green, 92) : na, title="High Squeeze Zone")
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// PLOT 2 — ADR% DISTANCE FROM SMA50
+// Positive = price above SMA50; negative = below.
+// Orange shading above the +2 ADR line marks the extension zone.
+// ══════════════════════════════════════════════════════════════════════════════════
+
+dist_col = dist_from_50 > extension_adr_limit  ? color.new(color.orange, 0) :
+           dist_from_50 < 0.0                  ? color.new(color.red,   30) :
+                                                  color.new(color.blue, 20)
+
+plot(dist_from_50, "ADR Dist from SMA50", color=dist_col, linewidth=1, style=plot.style_line)
+
+hline( extension_adr_limit,  "+ ADR Limit (Extended)", color=color.new(color.orange, 30), linestyle=hline.style_dashed)
+hline(-extension_adr_limit,  "- ADR Limit",            color=color.new(color.red,    40), linestyle=hline.style_dashed)
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// PLOT 3 — VOLUME RATIO HISTOGRAM  (current volume ÷ 20-day SMA)
+// Lime  ≥ 1.40×  (breakout-grade volume)
+// Teal   1.00–1.39×  (above-average)
+// Gray  < 1.00×  (below-average / contracted)
+// ══════════════════════════════════════════════════════════════════════════════════
+
+vol_col = vol_ratio >= 1.40 ? color.new(color.lime,  0) :
+          vol_ratio >= 1.00 ? color.new(color.teal, 40) :
+                               color.new(color.gray, 50)
+
+plot(vol_ratio, "Volume Ratio (vol ÷ SMA20)",
+     color=vol_col, style=plot.style_histogram, linewidth=2)
+
+hline(1.40,                   "Breakout Vol (1.4×)",  color=color.new(color.lime,  30), linestyle=hline.style_dashed)
+hline(1.00,                   "Avg Vol  (1.0×)",      color=color.new(color.gray,  50), linestyle=hline.style_solid)
+hline(volume_contraction_pct, "Contracted Vol",       color=color.new(color.blue,  40), linestyle=hline.style_dotted)
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// DATA WINDOW  (hover to read; not plotted visually)
+// ══════════════════════════════════════════════════════════════════════════════════
+
+plot(score_ma,               "Score: MA Squeeze",      color=na, display=display.data_window)
+plot(score_atr,              "Score: ATR Compression", color=na, display=display.data_window)
+plot(score_vol,              "Score: Vol Contraction", color=na, display=display.data_window)
+plot(score_hl,               "Score: Higher Lows",     color=na, display=display.data_window)
+plot(float(vol_streak),      "Vol Streak (days)",      color=na, display=display.data_window)
+plot(float(days_since_high), "Days Since 20D High",    color=na, display=display.data_window)
+plot(atr_ratio,              "ATR Ratio",              color=na, display=display.data_window)
+plot(ma_spread,              "MA Spread %",            color=na, display=display.data_window)
