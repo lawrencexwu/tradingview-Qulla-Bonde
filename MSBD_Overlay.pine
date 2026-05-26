@@ -40,9 +40,9 @@ breakout_lookback         = input.int(20,      "Breakout Lookback (bars)",
      minval=5, maxval=200, group="Core Parameters",
      tooltip="Price must close above the highest high of this many prior bars")
 
-max_consolidation_days    = input.int(25,      "Max Consolidation Days",
-     minval=5, maxval=60, group="Core Parameters",
-     tooltip="Days since last 20-day high. Yellow warning above this; setup fully invalid above 40.")
+max_consolidation_days    = input.int(40,      "Max Consolidation Days",
+     minval=5, maxval=90, group="Core Parameters",
+     tooltip="Days since last 20-day high. Yellow warning above this; setup fully invalid above 65.")
 
 extension_adr_limit       = input.float(2.0,   "Extension ADR Limit",
      minval=0.5, maxval=10.0, step=0.1, group="Core Parameters",
@@ -161,6 +161,10 @@ rs_hl         = not na(rs_low_recent) and not na(rs_low_prior)
      ? rs_low_recent > rs_low_prior
      : false
 
+// Directional RS: stock outperforming benchmark over the past 20 bars
+// Less mechanical than rs_hl — captures the multi-week trend Qullamaggie looks for
+rs_trending = not na(rs_ratio) and not na(rs_ratio[20]) ? rs_ratio > rs_ratio[20] : false
+
 
 // ══════════════════════════════════════════════════════════════════════════════════
 // 7. CONSOLIDATION TRACKER
@@ -174,8 +178,17 @@ is_new_20d_high = not na(prev_highest) and high >= prev_highest
 days_since_high := is_new_20d_high ? 0 : days_since_high + 1
 
 consolidation_ok     = days_since_high <= max_consolidation_days
-consolidation_warn   = days_since_high > max_consolidation_days and days_since_high <= 40
-setup_invalid_consol = days_since_high > 40
+consolidation_warn   = days_since_high > max_consolidation_days and days_since_high <= 65
+setup_invalid_consol = days_since_high > 65
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// 8. 52-WEEK HIGH PROXIMITY  (Qullamaggie: only buy stocks near all-time highs)
+// ══════════════════════════════════════════════════════════════════════════════════
+
+highest_52w   = ta.highest(close, 252)
+near_52w_high = not na(highest_52w) and close >= highest_52w * 0.75
+pct_from_52w  = not na(highest_52w) and highest_52w > 0.0 ? (highest_52w - close) / highest_52w * 100.0 : 100.0
 
 
 // ══════════════════════════════════════════════════════════════════════════════════
@@ -183,24 +196,26 @@ setup_invalid_consol = days_since_high > 40
 // ══════════════════════════════════════════════════════════════════════════════════
 
 // Green: every base-quality condition met simultaneously
-green_setup = above_200       and
-              above_50        and
-              ma_squeezed     and
-              atr_compressed  and
-              vol_contracted  and
-              not extended    and
+green_setup = above_200        and
+              above_50         and
+              near_52w_high    and
+              ma_squeezed      and
+              atr_compressed   and
+              vol_streak >= 3  and
+              not extended     and
               consolidation_ok and
-              rs_hl           and
+              rs_trending      and
               not setup_invalid_consol
 
-// Yellow: trending above 50/200 with a base forming, but one qualifier is soft
-yellow_setup = above_200 and
-               above_50  and
-               not green_setup         and
+// Yellow: right structure and base forming, but one qualifier is soft
+yellow_setup = above_200      and
+               above_50       and
+               near_52w_high  and
+               not green_setup          and
                not setup_invalid_consol and
-               ma_squeezed             and
-               atr_compressed          and
-               (extended or consolidation_warn or not rs_hl)
+               ma_squeezed              and
+               atr_compressed           and
+               (extended or consolidation_warn or not rs_trending or vol_streak < 3)
 
 
 // ══════════════════════════════════════════════════════════════════════════════════
@@ -321,6 +336,7 @@ plot(float(vol_streak),     "Volume Contraction Streak",color=na, display=displa
 plot(float(days_since_high),"Days Since 20D High",      color=na, display=display.data_window)
 plot(atr_ratio,             "ATR Ratio",                color=na, display=display.data_window)
 plot(ma_spread,             "MA Spread %",              color=na, display=display.data_window)
+plot(pct_from_52w,          "% From 52W High",          color=na, display=display.data_window)
 
 
 // ══════════════════════════════════════════════════════════════════════════════════
@@ -344,3 +360,76 @@ alertcondition(
      (green_setup[1] or yellow_setup[1]) and close < sma20,
      "Setup Invalidated",
      "MSBD ▲ {{ticker}}: Setup invalidated — closed below SMA20 at {{close}}")
+
+
+// ══════════════════════════════════════════════════════════════════════════════════
+// DASHBOARD TABLE  (bottom-right of price chart)
+// 7 condition rows + 1 score row; updates on the final visible bar only.
+// ══════════════════════════════════════════════════════════════════════════════════
+
+cell_bg(cond) => cond ? color.new(color.green, 55) : color.new(color.red, 55)
+
+var table dash = table.new(
+     position.bottom_right, 2, 9,
+     bgcolor      = color.new(color.black, 55),
+     border_width = 1,
+     border_color = color.new(color.gray,  65),
+     frame_width  = 1,
+     frame_color  = color.new(color.gray,  50))
+
+if barstate.islast
+    // Header
+    table.cell(dash, 0, 0, "Condition",
+         bgcolor=color.new(color.gray, 70), text_color=color.new(color.gray, 10), text_size=size.small)
+    table.cell(dash, 1, 0, "Status",
+         bgcolor=color.new(color.gray, 70), text_color=color.new(color.gray, 10), text_size=size.small)
+
+    // Stage 2
+    stage2 = above_200 and above_50
+    table.cell(dash, 0, 1, "Stage 2",
+         bgcolor=cell_bg(stage2), text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 1, stage2 ? "Above 50 & 200" : "Below MA",
+         bgcolor=cell_bg(stage2), text_color=color.white, text_size=size.small)
+
+    // 52-week high proximity
+    table.cell(dash, 0, 2, "52W High",
+         bgcolor=cell_bg(near_52w_high), text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 2, str.tostring(pct_from_52w, "#.#") + "% off high",
+         bgcolor=cell_bg(near_52w_high), text_color=color.white, text_size=size.small)
+
+    // MA Squeeze
+    table.cell(dash, 0, 3, "MA Squeeze",
+         bgcolor=cell_bg(ma_squeezed), text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 3, str.tostring(ma_spread, "#.##") + "% spread",
+         bgcolor=cell_bg(ma_squeezed), text_color=color.white, text_size=size.small)
+
+    // ATR Compression
+    table.cell(dash, 0, 4, "ATR Compress",
+         bgcolor=cell_bg(atr_compressed), text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 4, str.tostring(atr_ratio, "#.##") + " ratio",
+         bgcolor=cell_bg(atr_compressed), text_color=color.white, text_size=size.small)
+
+    // Volume Contraction
+    table.cell(dash, 0, 5, "Vol Contract",
+         bgcolor=cell_bg(vol_streak >= 3), text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 5, str.tostring(vol_streak) + "d < avg",
+         bgcolor=cell_bg(vol_streak >= 3), text_color=color.white, text_size=size.small)
+
+    // Higher Lows
+    table.cell(dash, 0, 6, "Higher Lows",
+         bgcolor=cell_bg(hl_streak >= 2), text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 6, str.tostring(hl_streak) + " bars",
+         bgcolor=cell_bg(hl_streak >= 2), text_color=color.white, text_size=size.small)
+
+    // RS Strength
+    table.cell(dash, 0, 7, "RS vs " + rs_symbol,
+         bgcolor=cell_bg(rs_trending), text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 7, rs_trending ? "Outperf" : "Underperf",
+         bgcolor=cell_bg(rs_trending), text_color=color.white, text_size=size.small)
+
+    // Score
+    score_bg = squeeze_score >= 70 ? color.new(color.green, 30) : squeeze_score >= 40 ? color.new(color.orange, 30) : color.new(color.red, 30)
+    table.cell(dash, 0, 8, "Score",
+         bgcolor=score_bg, text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 8, str.tostring(math.round(squeeze_score)) + " / 100",
+         bgcolor=score_bg, text_color=color.white, text_size=size.small)
