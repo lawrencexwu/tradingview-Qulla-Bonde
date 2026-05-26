@@ -100,9 +100,7 @@ squeeze_score = score_ma + score_atr + score_vol + score_hl
 // Green ≥ 70  |  Orange 40–69  |  Red < 40
 // ══════════════════════════════════════════════════════════════════════════════════
 
-score_col = squeeze_score >= 70 ? color.new(color.green,  0) :
-            squeeze_score >= 40 ? color.new(color.orange, 0) :
-                                   color.new(color.red,   0)
+score_col = squeeze_score >= 70 ? color.new(color.green, 0) : squeeze_score >= 40 ? color.new(color.orange, 0) : color.new(color.red, 0)
 
 plot(squeeze_score, "Squeeze Score", color=score_col, linewidth=2)
 
@@ -119,9 +117,7 @@ bgcolor(squeeze_score >= 70 ? color.new(color.green, 92) : na, title="High Squee
 // Orange shading above the +2 ADR line marks the extension zone.
 // ══════════════════════════════════════════════════════════════════════════════════
 
-dist_col = dist_from_50 > extension_adr_limit  ? color.new(color.orange, 0) :
-           dist_from_50 < 0.0                  ? color.new(color.red,   30) :
-                                                  color.new(color.blue, 20)
+dist_col = dist_from_50 > extension_adr_limit ? color.new(color.orange, 0) : dist_from_50 < 0.0 ? color.new(color.red, 30) : color.new(color.blue, 20)
 
 plot(dist_from_50, "ADR Dist from SMA50", color=dist_col, linewidth=1, style=plot.style_line)
 
@@ -136,9 +132,7 @@ hline(-extension_adr_limit,  "- ADR Limit",            color=color.new(color.red
 // Gray  < 1.00×  (below-average / contracted)
 // ══════════════════════════════════════════════════════════════════════════════════
 
-vol_col = vol_ratio >= 1.40 ? color.new(color.lime,  0) :
-          vol_ratio >= 1.00 ? color.new(color.teal, 40) :
-                               color.new(color.gray, 50)
+vol_col = vol_ratio >= 1.40 ? color.new(color.lime, 0) : vol_ratio >= 1.00 ? color.new(color.teal, 40) : color.new(color.gray, 50)
 
 plot(vol_ratio, "Volume Ratio (vol ÷ SMA20)",
      color=vol_col, style=plot.style_histogram, linewidth=2)

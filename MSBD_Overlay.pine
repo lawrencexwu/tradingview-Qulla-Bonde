@@ -262,7 +262,7 @@ plot(show_sma200 ? sma200 : na, "SMA 200", color=color.new(color.red,    0), lin
 // down when underperforming. Read it like TradingView's built-in RS line.
 // ══════════════════════════════════════════════════════════════════════════════════
 
-plot(show_rs_line ? rs_normalized : na, "RS vs " + rs_symbol,
+plot(show_rs_line ? rs_normalized : na, "RS Line",
      color=color.new(color.purple, 40), linewidth=1)
 
 
