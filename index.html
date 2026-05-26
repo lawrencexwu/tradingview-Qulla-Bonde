@@ -310,7 +310,7 @@ footer{border-top:1px solid var(--border);padding:36px 0}
       <div class="about-card fade-up" style="--d:1">
         <div class="about-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></div>
         <h4><span lang="en">Panel Script</span><span lang="zh">副圖腳本</span></h4>
-        <p><span lang="en">Separate pane shows the 0–100 Squeeze Score, ADR% distance from SMA50, and a volume ratio histogram.</span><span lang="zh">獨立子圖顯示 0–100 擠壓分數、距 50 SMA 的 ADR% 距離，以及成交量比例柱狀圖。</span></p>
+        <p><span lang="en">Separate pane shows a clean volume ratio histogram so you can see volume drying up over the base. A dashboard table pinned to the bottom-right of the price chart shows all 7 conditions as green/red cells with live values.</span><span lang="zh">獨立子圖顯示清晰的成交量比例柱狀圖，讓你看出底部整理期間量能萎縮的過程。價格圖右下角的儀表板表格即時以綠/紅格顯示所有 7 項條件與數值。</span></p>
       </div>
       <div class="about-card fade-up" style="--d:2">
         <div class="about-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></div>
@@ -337,9 +337,9 @@ footer{border-top:1px solid var(--border);padding:36px 0}
 
       <div class="sig-card fade-up" style="--d:0">
         <p class="sig-num"><span lang="en">Signal 01</span><span lang="zh">訊號 01</span></p>
-        <h4><span lang="en">SMA Trend Structure</span><span lang="zh">均線趨勢結構</span></h4>
-        <p><span lang="en">The 10/20/50/200 SMA stack defines trend hierarchy. Price must be above the 200 SMA (trend filter) and 50 SMA (momentum filter). The spread between SMA10/20/50 must be tight — converging MAs signal a coiling base.</span><span lang="zh">10/20/50/200 SMA 疊加定義趨勢層級。股價須在 200 SMA（趨勢過濾）及 50 SMA（動能過濾）之上。SMA10/20/50 之間的差距需緊縮，代表均線收斂中的底部。</span></p>
-        <span class="sig-tag">MA spread &lt; 3%</span>
+        <h4><span lang="en">SMA Trend Structure &amp; 52W Proximity</span><span lang="zh">均線趨勢結構 &amp; 52 週高點距離</span></h4>
+        <p><span lang="en">Price must be above the 200 SMA (Stage 2 uptrend) and 50 SMA (momentum), within 25% of its 52-week high (Qullamaggie only buys stocks near highs, not those recovering from deep bases), and the spread between SMA10/20/50 must be tight — converging MAs signal a coiling base.</span><span lang="zh">股價須在 200 SMA（Stage 2 上升趨勢）及 50 SMA（動能）之上，且距 52 週高點不超過 25%（Qullamaggie 只買接近高點的股票，而非從深度回調中復原的個股），SMA10/20/50 之間差距需緊縮，均線收斂代表底部盤整。</span></p>
+        <span class="sig-tag">above 200 &amp; 50 · within 25% of 52W high · MA spread &lt; 3%</span>
       </div>
 
       <div class="sig-card fade-up" style="--d:1">
@@ -359,8 +359,8 @@ footer{border-top:1px solid var(--border);padding:36px 0}
       <div class="sig-card fade-up" style="--d:3">
         <p class="sig-num"><span lang="en">Signal 04</span><span lang="zh">訊號 04</span></p>
         <h4><span lang="en">Volume Contraction</span><span lang="zh">成交量萎縮</span></h4>
-        <p><span lang="en">Compares daily volume to its 20-day SMA. Volume below 80% of average signals that institutional selling has paused — the base is forming quietly. A consecutive-day streak counter tracks how long the quiet period has lasted.</span><span lang="zh">比較日成交量與 20 日均量。低於均量 80% 代表機構賣壓暫停，底部在靜悄悄中形成。連續天數計數器追蹤靜止期持續多久。</span></p>
-        <span class="sig-tag">vol &lt; 80% of SMA20</span>
+        <p><span lang="en">Tracks consecutive days where volume stays below its 20-day SMA. A single quiet day is noise — three or more in a row signals that institutional selling has genuinely paused and the base is forming quietly. The panel's histogram makes this pattern immediately visible.</span><span lang="zh">追蹤成交量連續低於 20 日均量的天數。單日量縮是雜訊；連續 3 天以上才代表機構賣壓真正暫停、底部在靜悄悄中形成。副圖的柱狀圖讓這個模式一目了然。</span></p>
+        <span class="sig-tag">vol_streak ≥ 3 consecutive days</span>
       </div>
 
       <div class="sig-card fade-up" style="--d:4">
@@ -373,15 +373,15 @@ footer{border-top:1px solid var(--border);padding:36px 0}
       <div class="sig-card fade-up" style="--d:5">
         <p class="sig-num"><span lang="en">Signal 06</span><span lang="zh">訊號 06</span></p>
         <h4><span lang="en">Relative Strength Line</span><span lang="zh">相對強弱線</span></h4>
-        <p><span lang="en">Plots the stock's close divided by the reference symbol (default SPY), normalized to start at the stock's price. When the RS line makes a higher low over the past 5 bars, the stock is leading the market — a key confirmation for any green setup.</span><span lang="zh">繪製股票收盤相對基準指數（預設 SPY）的比值，正規化至股票起始價格。RS 線在近 5 根 K 棒呈現高低點上移，代表股票領先大盤，是綠色設定的關鍵確認。</span></p>
-        <span class="sig-tag">RS higher-low vs prior 5 bars</span>
+        <p><span lang="en">Plots the stock's close divided by the reference symbol (default SPY), normalized to start at the stock's price. The gate checks whether the stock's RS ratio is higher than it was 20 bars ago — a directional read over a meaningful window, not a day-to-day oscillation. A rising RS line means the stock is leading the market into the base.</span><span lang="zh">繪製股票收盤相對基準指數（預設 SPY）的比值，正規化至股票起始價格。條件以 20 根 K 棒為窗口判斷方向性 RS，而非每日震盪。RS 線上升代表股票在底部整理期間持續領先大盤。</span></p>
+        <span class="sig-tag">RS ratio &gt; RS 20 bars ago</span>
       </div>
 
       <div class="sig-card fade-up" style="--d:6">
         <p class="sig-num"><span lang="en">Signal 07</span><span lang="zh">訊號 07</span></p>
         <h4><span lang="en">Consolidation Tracker</span><span lang="zh">整理天數追蹤</span></h4>
-        <p><span lang="en">Counts bars since the stock last made a 20-day high. A valid base is under 25 bars old. Yellow warning from 25–40 bars. Beyond 40 bars the setup is fully invalidated — the base has gone stale and lost its momentum context.</span><span lang="zh">計算距上次 20 日新高的 K 棒數。有效底部需低於 25 根；25–40 根顯示黃色警告；超過 40 根設定完全失效，底部已老化、喪失動能背景。</span></p>
-        <span class="sig-tag">&lt; 25 bars = valid</span>
+        <p><span lang="en">Counts bars since the stock last made a 20-day high. Qullamaggie's bases typically run 3–8 weeks, so a valid base is under 40 bars old. Yellow warning from 40–65 bars. Beyond 65 bars the setup is fully invalidated — the base has gone stale and lost its momentum context.</span><span lang="zh">計算距上次 20 日新高的 K 棒數。Qullamaggie 的底部通常持續 3–8 週，因此有效底部需低於 40 根；40–65 根顯示黃色警告；超過 65 根設定完全失效，底部已老化、喪失動能背景。</span></p>
+        <span class="sig-tag">&lt; 40 bars = valid</span>
       </div>
 
     </div>
@@ -406,12 +406,13 @@ footer{border-top:1px solid var(--border);padding:36px 0}
         <h3><span lang="en">Green — Full Setup</span><span lang="zh">綠色 — 完整設定</span></h3>
         <ul>
           <li><span class="ck">✓</span><span lang="en">Above 200 SMA &amp; 50 SMA</span><span lang="zh">高於 200 SMA 與 50 SMA</span></li>
+          <li><span class="ck">✓</span><span lang="en">Within 25% of 52-week high</span><span lang="zh">距 52 週高點不超過 25%</span></li>
           <li><span class="ck">✓</span><span lang="en">MA spread compressed (&lt; 3%)</span><span lang="zh">均線差距收斂（&lt; 3%）</span></li>
           <li><span class="ck">✓</span><span lang="en">ATR compressed (&lt; 0.70 ratio)</span><span lang="zh">ATR 壓縮（比率 &lt; 0.70）</span></li>
-          <li><span class="ck">✓</span><span lang="en">Volume contracted (&lt; 80% SMA)</span><span lang="zh">成交量萎縮（&lt; 均量 80%）</span></li>
+          <li><span class="ck">✓</span><span lang="en">Volume contracted ≥ 3 consecutive days</span><span lang="zh">成交量連續萎縮 ≥ 3 天</span></li>
           <li><span class="ck">✓</span><span lang="en">Not extended (&le; 2 ADR from SMA50)</span><span lang="zh">未過度延伸（≤ 2 ADR 距離）</span></li>
-          <li><span class="ck">✓</span><span lang="en">Consolidation &le; 25 bars</span><span lang="zh">整理 ≤ 25 根 K 棒</span></li>
-          <li><span class="ck">✓</span><span lang="en">RS line making a higher low</span><span lang="zh">RS 線呈現高低點上移</span></li>
+          <li><span class="ck">✓</span><span lang="en">Consolidation &le; 40 bars</span><span lang="zh">整理 ≤ 40 根 K 棒</span></li>
+          <li><span class="ck">✓</span><span lang="en">RS outperforming over 20 bars</span><span lang="zh">RS 20 根 K 棒呈上升趨勢</span></li>
         </ul>
       </div>
       <div class="state-card s-yellow fade-up" style="--d:1">
@@ -419,21 +420,23 @@ footer{border-top:1px solid var(--border);padding:36px 0}
         <h3><span lang="en">Yellow — Soft Setup</span><span lang="zh">黃色 — 偏弱設定</span></h3>
         <ul>
           <li><span class="ck">✓</span><span lang="en">Above 200 SMA &amp; 50 SMA</span><span lang="zh">高於 200 SMA 與 50 SMA</span></li>
+          <li><span class="ck">✓</span><span lang="en">Within 25% of 52-week high</span><span lang="zh">距 52 週高點不超過 25%</span></li>
           <li><span class="ck">✓</span><span lang="en">MA &amp; ATR compressed</span><span lang="zh">均線與 ATR 收斂</span></li>
           <li><span class="cx">✗</span><span lang="en">Extended (&gt; 2 ADR from SMA50)</span><span lang="zh">過度延伸（&gt; 2 ADR 距離）</span></li>
-          <li><span class="cx">—</span><span lang="en">OR consolidation 25–40 bars</span><span lang="zh">或整理 25–40 根 K 棒</span></li>
-          <li><span class="cx">—</span><span lang="en">OR RS line not making higher low</span><span lang="zh">或 RS 線未呈現高低點上移</span></li>
+          <li><span class="cx">—</span><span lang="en">OR consolidation 40–65 bars</span><span lang="zh">或整理 40–65 根 K 棒</span></li>
+          <li><span class="cx">—</span><span lang="en">OR RS underperforming (20-bar)</span><span lang="zh">或 RS 20 根 K 棒趨勢偏弱</span></li>
+          <li><span class="cx">—</span><span lang="en">OR vol streak &lt; 3 days</span><span lang="zh">或量縮連續天數不足 3 天</span></li>
         </ul>
       </div>
       <div class="state-card s-red fade-up" style="--d:2">
         <div class="state-dot-wrap"><div class="sdot"></div></div>
         <h3><span lang="en">Red — No Setup</span><span lang="zh">紅色 — 無設定</span></h3>
         <ul>
-          <li><span class="cx">✗</span><span lang="en">Below 200 SMA (no trend)</span><span lang="zh">低於 200 SMA（無趨勢）</span></li>
+          <li><span class="cx">✗</span><span lang="en">Below 200 SMA or 50 SMA</span><span lang="zh">低於 200 SMA 或 50 SMA</span></li>
+          <li><span class="cx">—</span><span lang="en">OR more than 25% below 52-week high</span><span lang="zh">或距 52 週高點超過 25%</span></li>
           <li><span class="cx">—</span><span lang="en">OR MAs diverged (&gt; threshold)</span><span lang="zh">或均線發散（超過閾值）</span></li>
           <li><span class="cx">—</span><span lang="en">OR ATR not compressed</span><span lang="zh">或 ATR 未壓縮</span></li>
-          <li><span class="cx">—</span><span lang="en">OR consolidation &gt; 40 bars</span><span lang="zh">或整理超過 40 根 K 棒</span></li>
-          <li><span class="cx">—</span><span lang="en">OR volume not contracted</span><span lang="zh">或成交量未萎縮</span></li>
+          <li><span class="cx">—</span><span lang="en">OR consolidation &gt; 65 bars</span><span lang="zh">或整理超過 65 根 K 棒</span></li>
         </ul>
       </div>
     </div>
@@ -603,8 +606,8 @@ footer{border-top:1px solid var(--border);padding:36px 0}
     </div>
     <p class="inst-note fade-up">
       <strong lang="en">Tip: </strong><strong lang="zh">提示：</strong>
-      <span lang="en">If you change any input in one script (e.g. <code style="color:var(--accent);font-family:monospace">ma_squeeze_pct</code>), update the same input in the other script to keep the Squeeze Score consistent between panes.</span>
-      <span lang="zh">若調整其中一個腳本的參數（例如 <code style="color:var(--accent);font-family:monospace">ma_squeeze_pct</code>），請同步更新另一腳本中的相同參數，確保兩個子圖的擠壓分數一致。</span>
+      <span lang="en">The Panel script has only one setting: <code style="color:var(--accent);font-family:monospace">volume_contraction_pct</code> — the reference line on the histogram. All other conditions and the Squeeze Score appear in the dashboard table on the price chart (bottom-right corner), updated live on the final bar.</span>
+      <span lang="zh">副圖腳本只有一個設定：<code style="color:var(--accent);font-family:monospace">volume_contraction_pct</code>，即柱狀圖上的參考線。其他所有條件與擠壓分數均顯示在價格圖右下角的儀表板表格中，即時根據最新 K 棒更新。</span>
     </p>
   </div>
 </section>
